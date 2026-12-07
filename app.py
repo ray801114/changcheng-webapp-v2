@@ -126,6 +126,9 @@ def analyze():
         raw_bytes = request.files['stl'].read()
         jaw_type = request.form.get('jaw_type', 'auto')  # 'upper' / 'lower' / 'auto'
         mesh = trimesh.load(io.BytesIO(raw_bytes), force='mesh', file_type='stl')
+        # 大檔案預先降採樣（上限 300K faces），避免 split() OOM
+        if len(mesh.faces) > 300000:
+            mesh = simplify_mesh(mesh, target_faces=300000)
 
         # ── 大檔案預降採樣：超過 15 萬面先整體壓縮，避免 OOM ──
         PRE_DECIMATE_LIMIT = 150_000
