@@ -99,7 +99,34 @@ table.impl-tbl tr:last-child td{border:none}
         </div>
       </div>
 
-      <button class="btn-analyze" id="btnAnalyze" disabled>📌 開始分析</button>
+      
+      <!-- INDEX 軸向滑桿 (v2: 永遠顯示) -->
+      <div id="indexSliderPanel" style="margin:0 0 10px 0;">
+        <div style="font-size:11px;color:#8899bb;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">📐 INDEX 軸向</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+              <span>左右偏轉（azimuth）</span><b id="v2AzVal" style="color:#c0b0ff;">0°</b>
+            </div>
+            <input type="range" id="v2Az" min="-45" max="45" value="0" step="1"
+              style="width:100%;-webkit-appearance:none;height:5px;border-radius:3px;background:#2a3050;outline:none;"
+              oninput="updateV2Arrow()">
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+              <span>前後傾斜（tilt）</span><b id="v2TiltVal" style="color:#c0b0ff;">0°</b>
+            </div>
+            <input type="range" id="v2Tilt" min="-30" max="30" value="0" step="1"
+              style="width:100%;-webkit-appearance:none;height:5px;border-radius:3px;background:#2a3050;outline:none;"
+              oninput="updateV2Arrow()">
+          </div>
+          <div style="font-size:11px;color:#556;padding:4px 0;">
+            向量：<span id="v2VecDisplay">( 0.000, 0.000, 1.000 )</span>
+          </div>
+        </div>
+      </div>
+
+<button class="btn-analyze" id="btnAnalyze" disabled>📌 開始分析</button>
 
       <div class="spinner" id="spinner">
         <div class="dot"></div><div class="dot"></div><div class="dot"></div>
@@ -601,7 +628,10 @@ btnAnalyze.addEventListener('click', async ()=>{
     }
 
     const jawType = document.querySelector('input[name="jawType"]:checked')?.value || 'auto';
+    const v2Az = parseFloat(document.getElementById('v2Az')?.value || '0');
+    const v2Tilt = parseFloat(document.getElementById('v2Tilt')?.value || '0');
     const fd=new FormData(); fd.append('stl', uploadFile); fd.append('jaw_type', jawType);
+    fd.append('index_az', String(v2Az)); fd.append('index_tilt', String(v2Tilt));
     const res=await fetch('/analyze',{method:'POST',body:fd});
     const data=await res.json();
     if(data.needs_index){
@@ -658,177 +688,47 @@ function showError(msg){
 function hideError(){ document.getElementById('errorBox').style.display='none'; }
 </script>
 
-<!-- ═══════ INDEX 軸向指定面板 ═══════ -->
-<div id="indexOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:#0d0d1e;display:none;flex-direction:row;">
-  <div id="indexSidebar" style="width:300px;min-width:300px;padding:24px 20px;background:#12122a;border-right:1px solid #2a2a4a;display:flex;flex-direction:column;gap:18px;overflow-y:auto;">
-    <div>
-      <div style="font-size:13px;color:#aaa;margin-bottom:4px;">第二步</div>
-      <div style="font-size:18px;font-weight:600;color:#e0e0ff;">指定 INDEX 軸向</div>
-    </div>
-    <div style="background:#2a1a4a;border:1px solid #5a3a8a;border-radius:8px;padding:12px;font-size:12px;color:#c090f0;line-height:1.6;">
-      ⚠️ STL 中找不到 INDEX 圓柱體<br>請用滑桿設定你的 INDEX 方向<br>黃色箭頭 = 你指定的 INDEX 方向
-    </div>
-    <div style="display:flex;flex-direction:column;gap:14px;">
-      <div>
-        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
-          <b>左右偏轉（azimuth）</b><span id="idxAzVal" style="color:#888;font-size:12px;">0°</span>
-        </div>
-        <input type="range" id="idxAz" min="-45" max="45" value="0" step="1"
-          style="width:100%;-webkit-appearance:none;height:6px;border-radius:3px;background:#2a2a4a;outline:none;"
-          oninput="updateIndexArrow()">
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-top:4px;">
-          <span>← 偏左45°</span><span>偏右45° →</span>
-        </div>
-      </div>
-      <div>
-        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
-          <b>前後傾斜（tilt）</b><span id="idxTiltVal" style="color:#888;font-size:12px;">0°</span>
-        </div>
-        <input type="range" id="idxTilt" min="-30" max="30" value="0" step="1"
-          style="width:100%;-webkit-appearance:none;height:6px;border-radius:3px;background:#2a2a4a;outline:none;"
-          oninput="updateIndexArrow()">
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-top:4px;">
-          <span>← 偏前30°</span><span>偏後30° →</span>
-        </div>
-      </div>
-    </div>
-    <div style="background:#0d0d20;border:1px solid #2a2a4a;border-radius:8px;padding:12px;font-size:12px;color:#888;line-height:2;">
-      INDEX 向量：<br><b id="idxVecDisplay" style="color:#c0b0ff;">( 0.000, 0.000, 1.000 )</b>
-    </div>
-    <button onclick="confirmIndexDir()"
-      style="background:linear-gradient(135deg,#6050c0,#4030a0);color:#fff;border:none;border-radius:8px;padding:14px;font-size:14px;cursor:pointer;font-weight:600;">
-      ✓ 確認 INDEX 方向，開始分析
-    </button>
-    <button onclick="document.getElementById('indexOverlay').style.display='none'"
-      style="background:transparent;color:#888;border:1px solid #333;border-radius:8px;padding:10px;font-size:13px;cursor:pointer;">
-      ← 返回，重新上傳
-    </button>
-  </div>
-  <canvas id="indexCanvas" style="flex:1;display:block;"></canvas>
-</div>
+
 
 <script>
-// ── INDEX 面板 Three.js ──
-let _idxScene, _idxRenderer, _idxCamera, _idxArrowGroup, _idxArrowMat;
-let _idxTheta=0.4, _idxPhi=0.6, _idxRadius=120;
-let _idxDragging=false, _idxLX=0, _idxLY=0;
-
-function initIndexScene(){
-  const canvas = document.getElementById('indexCanvas');
-  if(_idxRenderer) { _idxRenderer.dispose(); }
-  _idxRenderer = new THREE.WebGLRenderer({canvas, antialias:true});
-  _idxRenderer.setPixelRatio(devicePixelRatio);
-  _idxRenderer.setClearColor(0x0d0d1e);
-  _idxScene = new THREE.Scene();
-  _idxCamera = new THREE.PerspectiveCamera(45,1,0.1,2000);
-  _idxScene.add(new THREE.AmbientLight(0xffffff,0.6));
-  const dl=new THREE.DirectionalLight(0xffffff,0.8); dl.position.set(1,-1,2); _idxScene.add(dl);
-
-  // Arrow group
-  _idxArrowGroup = new THREE.Group();
-  _idxArrowMat = new THREE.MeshPhongMaterial({color:0xf0c040,emissive:0x604010});
-  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,30,16),_idxArrowMat);
-  shaft.position.y=15;
-  const head=new THREE.Mesh(new THREE.ConeGeometry(1.5,6,16),_idxArrowMat);
-  head.position.y=33;
-  _idxArrowGroup.add(shaft); _idxArrowGroup.add(head);
-  _idxScene.add(_idxArrowGroup);
-
-  canvas.addEventListener('mousedown',e=>{_idxDragging=true;_idxLX=e.clientX;_idxLY=e.clientY;});
-  canvas.addEventListener('mouseup',()=>_idxDragging=false);
-  canvas.addEventListener('mousemove',e=>{
-    if(!_idxDragging)return;
-    _idxTheta-=(e.clientX-_idxLX)*0.008;
-    _idxPhi=Math.max(0.1,Math.min(Math.PI-0.1,_idxPhi+(e.clientY-_idxLY)*0.008));
-    _idxLX=e.clientX;_idxLY=e.clientY;
-    _updateIdxCamera();
-  });
-  canvas.addEventListener('wheel',e=>{
-    _idxRadius=Math.max(30,Math.min(400,_idxRadius+e.deltaY*0.3));
-    _updateIdxCamera();
-  });
-  _updateIdxCamera();
-
-  new ResizeObserver(()=>{
-    const w=canvas.clientWidth,h=canvas.clientHeight;
-    _idxRenderer.setSize(w,h,false);
-    _idxCamera.aspect=w/h; _idxCamera.updateProjectionMatrix();
-  }).observe(canvas);
-  const w=canvas.clientWidth||canvas.offsetWidth||800, h=canvas.clientHeight||canvas.offsetHeight||600;
-  _idxRenderer.setSize(w,h,false); _idxCamera.aspect=w/h; _idxCamera.updateProjectionMatrix();
-
-  (function loop(){ requestAnimationFrame(loop); _idxRenderer.render(_idxScene,_idxCamera); })();
+function updateV2Arrow() {
+  const az = parseFloat(document.getElementById('v2Az')?.value || '0');
+  const tilt = parseFloat(document.getElementById('v2Tilt')?.value || '0');
+  const azEl = document.getElementById('v2AzVal');
+  const tiltEl = document.getElementById('v2TiltVal');
+  if(azEl) azEl.textContent = (az>=0?'+':'')+az+'°';
+  if(tiltEl) tiltEl.textContent = (tilt>=0?'+':'')+tilt+'°';
+  const azR = az*Math.PI/180, tiltR = tilt*Math.PI/180;
+  const ax = typeof THREE !== 'undefined' ? new THREE.Euler(tiltR,0,azR,'ZXY') : null;
+  if(ax) {
+    const dir = new THREE.Vector3(0,0,1).applyEuler(ax);
+    const vecEl = document.getElementById('v2VecDisplay');
+    if(vecEl) vecEl.textContent = '( '+dir.x.toFixed(3)+', '+dir.y.toFixed(3)+', '+dir.z.toFixed(3)+' )';
+    // Update INDEX arrow in preview scene if exists
+    if(window._v2IndexArrow) {
+      window._v2IndexArrow.rotation.copy(ax);
+    }
+  }
 }
-
-function _updateIdxCamera(){
-  const r=_idxRadius,p=_idxPhi,t=_idxTheta;
-  _idxCamera.position.set(r*Math.sin(p)*Math.sin(t),-r*Math.sin(p)*Math.cos(t),r*Math.cos(p));
-  _idxCamera.lookAt(0,0,0);
-}
-
-function _loadStlIntoScene(b64, mat){
-  if(!b64) return;
-  const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
-  const loader=new THREE.STLLoader();
-  const geo=loader.parse(bytes.buffer);
-  geo.computeVertexNormals();
-  const mesh=new THREE.Mesh(geo,mat);
-  _idxScene.add(mesh);
-  // Auto-fit radius
-  geo.computeBoundingSphere();
-  if(geo.boundingSphere) _idxRadius=Math.max(_idxRadius, geo.boundingSphere.radius*2.5);
-  _updateIdxCamera();
-}
-
-function showIndexPanel(implStl, jawStl){
-  const overlay=document.getElementById('indexOverlay');
-  overlay.style.display='flex';
-  document.getElementById('idxAz').value=0;
-  document.getElementById('idxTilt').value=0;
-  updateIndexArrow();
-  setTimeout(()=>{
-    initIndexScene();
-    if(jawStl) _loadStlIntoScene(jawStl, new THREE.MeshPhongMaterial({color:0x7a6a5a,transparent:true,opacity:0.5,side:THREE.DoubleSide}));
-    if(implStl) _loadStlIntoScene(implStl, new THREE.MeshPhongMaterial({color:0x9090a8}));
-  }, 50);
-}
-
-function updateIndexArrow(){
-  const az=parseFloat(document.getElementById('idxAz').value);
-  const tilt=parseFloat(document.getElementById('idxTilt').value);
-  document.getElementById('idxAzVal').textContent=(az>=0?'+':'')+az+'°';
-  document.getElementById('idxTiltVal').textContent=(tilt>=0?'+':'')+tilt+'°';
-  if(!_idxArrowGroup) return;
-  const azR=az*Math.PI/180, tiltR=tilt*Math.PI/180;
-  const ax=new THREE.Euler(tiltR,0,azR,'ZXY');
-  _idxArrowGroup.rotation.copy(ax);
-  const dir=new THREE.Vector3(0,0,1).applyEuler(ax);
-  document.getElementById('idxVecDisplay').textContent=
-    '( '+dir.x.toFixed(3)+', '+dir.y.toFixed(3)+', '+dir.z.toFixed(3)+' )';
-}
-
-function confirmIndexDir(){
-  const az=parseFloat(document.getElementById('idxAz').value);
-  const tilt=parseFloat(document.getElementById('idxTilt').value);
-  document.getElementById('indexOverlay').style.display='none';
-  // Resubmit with index angles
-  const jawType=document.querySelector('input[name="jawType"]:checked')?.value||'auto';
-  const fd=new FormData();
-  fd.append('stl', selectedFile);
-  fd.append('jaw_type', jawType);
-  fd.append('index_az', String(az));
-  fd.append('index_tilt', String(tilt));
-  spinner.style.display='flex';
-  btnAnalyze.disabled=true;
-  fetch('/analyze',{method:'POST',body:fd})
-    .then(r=>r.json())
-    .then(data=>{
-      if(!data.success){ showError(data.error||'分析失敗'); return; }
-      renderResult(data);
-    })
-    .catch(e=>showError('網路錯誤：'+e.message))
-    .finally(()=>{ spinner.style.display='none'; btnAnalyze.disabled=false; });
-}
+// Add INDEX arrow to preview scene when file loads
+(function waitForScene(){
+  if(typeof scene !== 'undefined' && scene) {
+    if(!window._v2IndexArrow) {
+      const arrowGrp = new THREE.Group();
+      const mat = new THREE.MeshPhongMaterial({color:0xf0c040,emissive:0x604010});
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,30,12),mat);
+      shaft.position.y=15;
+      const head = new THREE.Mesh(new THREE.ConeGeometry(1.5,6,12),mat);
+      head.position.y=33;
+      arrowGrp.add(shaft); arrowGrp.add(head);
+      scene.add(arrowGrp);
+      window._v2IndexArrow = arrowGrp;
+      updateV2Arrow();
+    }
+  } else {
+    setTimeout(waitForScene, 500);
+  }
+})();
 </script>
 </body>
 </html>
