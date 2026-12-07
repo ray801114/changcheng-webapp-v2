@@ -165,41 +165,20 @@ def analyze():
             else:
                 jaw_comps.append(g)   # 不符合植體/INDEX → 歸入顎骨
 
-        if not idx_ref:
-            index_az   = request.form.get('index_az')
-            index_tilt = request.form.get('index_tilt')
-            if index_az is None or index_tilt is None:
-                # No INDEX in STL and no user direction → return preview for user to specify
-                impl_b64 = None
-                jaw_b64  = None
-                try:
-                    impl_meshes = [g['mesh'] for g in implants if g.get('mesh') is not None]
-                    if impl_meshes:
-                        combined = trimesh.util.concatenate(impl_meshes) if len(impl_meshes) > 1 else impl_meshes[0]
-                        buf = io.BytesIO(); combined.export(buf, file_type='stl')
-                        impl_b64 = base64.b64encode(buf.getvalue()).decode()
-                    jaw_meshes = [g['mesh'] for g in jaw_comps if g.get('mesh') is not None]
-                    if jaw_meshes:
-                        jm = trimesh.util.concatenate(jaw_meshes) if len(jaw_meshes) > 1 else jaw_meshes[0]
-                        jm = simplify_mesh(jm, target_faces=8000)
-                        buf2 = io.BytesIO(); jm.export(buf2, file_type='stl')
-                        jaw_b64 = base64.b64encode(buf2.getvalue()).decode()
-                except Exception:
-                    pass
-                return jsonify({'needs_index': True, 'implant_stl': impl_b64, 'jaw_preview_stl': jaw_b64})
-            else:
-                # Build synthetic idx_ref from user-specified angles
-                import math as _math
-                az_r   = _math.radians(float(index_az))
-                tilt_r = _math.radians(float(index_tilt))
-                ix_vec = np.array([
-                    _math.sin(az_r) * _math.sin(tilt_r),
-                    -_math.cos(az_r) * _math.sin(tilt_r),
-                    _math.cos(tilt_r)
-                ])
-                if ix_vec[2] < 0: ix_vec = -ix_vec
-                ix_vec = ix_vec / np.linalg.norm(ix_vec)
-                idx_ref = {'center': np.zeros(3), 'axis': ix_vec, 'h': 37, 'd': 5, 'cv': 0.01, 'mesh': None}
+        # 永遠從表單讀取 index_az / index_tilt（前端必定送出）
+        import math as _math
+        index_az   = request.form.get('index_az', '0')
+        index_tilt = request.form.get('index_tilt', '0')
+        az_r   = _math.radians(float(index_az))
+        tilt_r = _math.radians(float(index_tilt))
+        ix_vec = np.array([
+            _math.sin(az_r) * _math.sin(tilt_r),
+            -_math.cos(az_r) * _math.sin(tilt_r),
+            _math.cos(tilt_r)
+        ])
+        if ix_vec[2] < 0: ix_vec = -ix_vec
+        ix_vec = ix_vec / np.linalg.norm(ix_vec)
+        idx_ref = {'center': np.zeros(3), 'axis': ix_vec, 'h': 37, 'd': 5, 'cv': 0.01, 'mesh': None}
         if not implants:
             return jsonify({'error': '找不到植體（h=15–32 mm, d=3–5.5 mm）'}), 400
 
