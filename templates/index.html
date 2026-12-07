@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一日長城 — 植體角度分析</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#1a1a2e;color:#e0e0e0;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{background:linear-gradient(135deg,#16213e,#0f3460);padding:12px 24px;display:flex;align-items:center;gap:16px;border-bottom:1px solid #2a4a7f;flex-shrink:0}
+header h1{font-size:1.3rem;font-weight:700;color:#e2b96f;letter-spacing:.5px}
+header span{font-size:.8rem;color:#8899bb}
+.main{display:flex;flex:1;overflow:hidden}
+.panel{width:340px;flex-shrink:0;background:#16213e;border-right:1px solid #2a4a7f;display:flex;flex-direction:column;overflow:hidden}
+.panel-inner{flex:1;overflow-y:auto;padding:16px}
+.upload-zone{border:2px dashed #3a5a9f;border-radius:12px;padding:28px 16px;text-align:center;cursor:pointer;transition:all .2s;background:#0f1e3a}
+.upload-zone:hover,.upload-zone.drag-over{border-color:#e2b96f;background:#1a2f50}
+.upload-zone svg{width:40px;height:40px;color:#5577aa;margin-bottom:8px}
+.upload-zone p{font-size:.85rem;color:#8899bb;margin-top:4px}
+.upload-zone strong{color:#c8d8f0;font-size:.95rem}
+#fileInput{display:none}
+.btn-analyze{width:100%;margin-top:12px;padding:11px;background:linear-gradient(135deg,#c9922a,#e2b96f);color:#1a1a2e;font-weight:700;font-size:.95rem;border:none;border-radius:8px;cursor:pointer;transition:opacity .2s}
+.btn-analyze:hover:not(:disabled){opacity:.88}
+.btn-analyze:disabled{opacity:.4;cursor:default}
+.spinner{display:none;text-align:center;padding:16px;color:#e2b96f;font-size:.85rem}
+.spinner .dot{display:inline-block;width:8px;height:8px;background:#e2b96f;border-radius:50%;animation:bounce 1.2s infinite}
+.spinner .dot:nth-child(2){animation-delay:.2s}
+.spinner .dot:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-10px)}}
+.error-box{background:#3d1a1a;border:1px solid #a03030;border-radius:8px;padding:12px;margin-top:12px;font-size:.8rem;color:#ff9999;display:none}
+.result-card{margin-top:16px;background:#0f1e3a;border-radius:10px;overflow:hidden;display:none}
+.result-card .rc-header{background:#1a3060;padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
+.result-card .rc-header h3{font-size:.9rem;font-weight:600;color:#e2b96f}
+.badge{font-size:.7rem;padding:2px 8px;border-radius:12px;font-weight:700}
+.badge-green{background:#1a4a2a;color:#66cc88}
+.badge-orange{background:#3a2a0a;color:#e2b96f}
+.stat-row{display:flex;justify-content:space-between;padding:8px 14px;border-bottom:1px solid #1a2a4a;font-size:.82rem}
+.stat-row:last-child{border:none}
+.stat-label{color:#8899bb}
+.stat-val{color:#c8d8f0;font-weight:600}
+table.impl-tbl{width:100%;border-collapse:collapse;font-size:.78rem;margin-top:8px}
+table.impl-tbl th{background:#1a3060;padding:5px 8px;text-align:center;color:#8899bb;font-weight:600}
+table.impl-tbl td{padding:5px 8px;text-align:center;border-bottom:1px solid #1a2a4a}
+table.impl-tbl tr:last-child td{border:none}
+.jaw-badge{font-size:.65rem;padding:1px 5px;border-radius:4px}
+.jaw-upper{background:#1a3a4a;color:#66aacc}
+.jaw-lower{background:#2a1a3a;color:#cc88ff}
+.btn-dl{display:block;width:100%;margin-top:12px;padding:9px;background:#1a3060;border:1px solid #3a5a9f;border-radius:8px;text-align:center;color:#c8d8f0;font-size:.85rem;cursor:pointer;text-decoration:none;transition:background .2s}
+.btn-dl:hover{background:#2a4080}
+.viewer{flex:1;position:relative;background:#0a0a18}
+#canvas3d{width:100%;height:100%;display:block}
+.viewer-label{position:absolute;top:12px;left:16px;background:rgba(10,10,30,.7);padding:6px 12px;border-radius:6px;font-size:.75rem;color:#8899bb;pointer-events:none}
+.viewer-label strong{color:#e2b96f;display:block;margin-bottom:2px;font-size:.8rem}
+.legend{position:absolute;bottom:16px;left:16px;background:rgba(10,10,30,.8);padding:8px 12px;border-radius:8px;font-size:.72rem}
+.legend-item{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.legend-item:last-child{margin:0}
+.dot-color{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.hint{position:absolute;bottom:16px;right:16px;background:rgba(10,10,30,.7);padding:6px 12px;border-radius:6px;font-size:.7rem;color:#556688}
+</style>
+</head>
+<body>
+
+<header>
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#e2b96f" stroke-width="2">
+    <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+  </svg>
+  <h1>一日長城 — 植體角度分析</h1>
+  <span>Gamma 法 · 保零窮舉 + 角度優化 · 自動辨識上下顎</span>
+</header>
+
+<div class="main">
+  <div class="panel">
+    <div class="panel-inner">
+      <div class="upload-zone" id="uploadZone">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <strong>拖拉 STL 至此</strong>
+        <p>或點擊選擇檔案</p>
+        <p style="margin-top:6px;font-size:.72rem;color:#556688">含：上下顎骨 + 植體 + INDEX</p>
+      </div>
+      <input type="file" id="fileInput" accept=".stl">
+
+      <!-- 上下顎選擇 -->
+      <div id="jawSelect" style="margin-top:12px;background:#0f1e3a;border-radius:8px;padding:10px 14px;border:1px solid #2a4a7f">
+        <div style="font-size:.78rem;color:#8899bb;margin-bottom:8px;font-weight:600">📍 顎別選擇</div>
+        <div style="display:flex;gap:8px">
+          <label style="flex:1;display:flex;align-items:center;gap:6px;cursor:pointer;background:#1a2f50;border-radius:6px;padding:7px 10px;border:1px solid #2a4a7f;font-size:.82rem;transition:all .15s" id="lblUpper">
+            <input type="radio" name="jawType" value="upper" style="accent-color:#66aacc"> 上顎
+          </label>
+          <label style="flex:1;display:flex;align-items:center;gap:6px;cursor:pointer;background:#1a2f50;border-radius:6px;padding:7px 10px;border:1px solid #2a4a7f;font-size:.82rem;transition:all .15s" id="lblLower">
+            <input type="radio" name="jawType" value="lower" style="accent-color:#cc88ff"> 下顎
+          </label>
+          <label style="flex:1;display:flex;align-items:center;gap:6px;cursor:pointer;background:#1a2f50;border-radius:6px;padding:7px 10px;border:1px solid #2a4a7f;font-size:.82rem;transition:all .15s" id="lblAuto">
+            <input type="radio" name="jawType" value="auto" checked style="accent-color:#e2b96f"> 自動
+          </label>
+        </div>
+      </div>
+
+      <button class="btn-analyze" id="btnAnalyze" disabled>📌 開始分析</button>
+
+      <div class="spinner" id="spinner">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+        <p id="spinnerMsg" style="margin-top:8px">分析運算中，約需 20–60 秒…</p>
+      </div>
+
+      <div class="error-box" id="errorBox"></div>
+
+      <div class="result-card" id="resultCard">
+        <div class="rc-header">
+          <h3>分析結果</h3>
+          <span class="badge" id="methodBadge"></span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">植體支數</span>
+          <span class="stat-val" id="statN">—</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">最大成對角度差</span>
+          <span class="stat-val" id="statMax">—</span>
+        </div>
+        <table class="impl-tbl">
+          <thead>
+            <tr><th>#</th><th>原始角(°)</th><th>調整角(°)</th><th>上/下顎</th></tr>
+          </thead>
+          <tbody id="implTbody"></tbody>
+        </table>
+        <div style="padding:8px 14px 12px">
+          <a class="btn-dl" id="btnDl" href="#">⬇ 下載支台齒 STL</a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="viewer">
+    <canvas id="canvas3d"></canvas>
+    <div class="viewer-label" id="viewerLabel">
+      <strong>等待上傳…</strong>
+      拖拉檔案 / 右鍵平移 / 滾輪縮放
+    </div>
+    <div class="legend" id="legend" style="display:none">
+      <div class="legend-item"><div class="dot-color" style="background:#D4A88A"></div>顎骨</div>
+      <div class="legend-item"><div class="dot-color" style="background:#9AB4CC"></div>植體</div>
+      <div class="legend-item"><div class="dot-color" style="background:#FFD700"></div>支台齒（調整後）</div>
+    </div>
+    <div class="hint">拖拉旋轉 · 右鍵平移 · 滾輪縮放</div>
+  </div>
+</div>
+
+<!-- Three.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ══════════════════════════════════════════════════════
+// 客戶端智慧 STL 壓縮（僅壓縮顎骨，保留植體原始精度）
+// ══════════════════════════════════════════════════════
+const PREPROCESS_THRESHOLD = 8 * 1024 * 1024; // 8 MB 以上才預處理
+const JAW_TARGET_FACES = 15000;                 // 每個顎骨 component 目標面數
+
+function parseBinarySTLWelded(buffer) {
+  const view = new DataView(buffer);
+  const numFaces = view.getUint32(80, true);
+  const GRID = 1000; // 精度：0.001 mm
+  const vertMap = new Map();
+  const vArr = [];
+  const fArr = new Int32Array(numFaces * 3);
+  let offset = 84;
+  for (let f = 0; f < numFaces; f++) {
+    offset += 12; // skip normal
+    for (let v = 0; v < 3; v++) {
+      const x = view.getFloat32(offset, true);
+      const y = view.getFloat32(offset + 4, true);
+      const z = view.getFloat32(offset + 8, true);
+      offset += 12;
+      const key = `${Math.round(x*GRID)},${Math.round(y*GRID)},${Math.round(z*GRID)}`;
+      let idx = vertMap.get(key);
+      if (idx === undefined) {
+        idx = vArr.length / 3;
+        vertMap.set(key, idx);
+        vArr.push(x, y, z);
+      }
+      fArr[f * 3 + v] = idx;
+    }
+    offset += 2;
+  }
+  return { vertices: new Float32Array(vArr), faces: fArr, numFaces, numVerts: vArr.length / 3 };
+}
+
+function splitComponents(numVerts, numFaces, faces) {
+  const parent = new Int32Array(numFaces);
+  const rank   = new Uint8Array(numFaces);
+  for (let i = 0; i < numFaces; i++) parent[i] = i;
+
+  function find(x) {
+    while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+    return x;
+  }
+  function union(a, b) {
+    a = find(a); b = find(b);
+    if (a === b) return;
+    if (rank[a] < rank[b]) { const t = a; a = b; b = t; }
+    parent[b] = a;
+    if (rank[a] === rank[b]) rank[a]++;
+  }
+
+  // vertex → first face seen; then union subsequent faces
+  const vertFirst = new Int32Array(numVerts).fill(-1);
+  for (let f = 0; f < numFaces; f++) {
+    for (let v = 0; v < 3; v++) {
+      const vi = faces[f * 3 + v];
+      if (vertFirst[vi] === -1) { vertFirst[vi] = f; }
+      else { union(f, vertFirst[vi]); }
+    }
+  }
+
+  const compMap = new Map();
+  for (let f = 0; f < numFaces; f++) {
+    const r = find(f);
+    let arr = compMap.get(r);
+    if (!arr) { arr = []; compMap.set(r, arr); }
+    arr.push(f);
+  }
+  return Array.from(compMap.values());
+}
+
+function computeGeom(vertices, faces, faceIndices) {
+  // Collect unique vertices
+  const vertSet = new Set();
+  for (const f of faceIndices) {
+    vertSet.add(faces[f * 3]);
+    vertSet.add(faces[f * 3 + 1]);
+    vertSet.add(faces[f * 3 + 2]);
+  }
+  const vList = Array.from(vertSet);
+  const n = vList.length;
+  if (n < 4) return null;
+
+  let cx = 0, cy = 0, cz = 0;
+  for (const vi of vList) { cx += vertices[vi*3]; cy += vertices[vi*3+1]; cz += vertices[vi*3+2]; }
+  cx /= n; cy /= n; cz /= n;
+
+  let c00=0,c01=0,c02=0,c11=0,c12=0,c22=0;
+  for (const vi of vList) {
+    const dx=vertices[vi*3]-cx, dy=vertices[vi*3+1]-cy, dz=vertices[vi*3+2]-cz;
+    c00+=dx*dx; c01+=dx*dy; c02+=dx*dz; c11+=dy*dy; c12+=dy*dz; c22+=dz*dz;
+  }
+
+  // Power iteration for principal axis
+  let ax=0, ay=0, az=1;
+  for (let it=0; it<30; it++) {
+    const nx=c00*ax+c01*ay+c02*az;
+    const ny=c01*ax+c11*ay+c12*az;
+    const nz=c02*ax+c12*ay+c22*az;
+    const len=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
+    ax=nx/len; ay=ny/len; az=nz/len;
+  }
+
+  let minP=Infinity, maxP=-Infinity;
+  let rSum=0, r2Sum=0;
+  for (const vi of vList) {
+    const dx=vertices[vi*3]-cx, dy=vertices[vi*3+1]-cy, dz=vertices[vi*3+2]-cz;
+    const proj=dx*ax+dy*ay+dz*az;
+    minP=Math.min(minP,proj); maxP=Math.max(maxP,proj);
+    const r=Math.sqrt(Math.max(0, dx*dx+dy*dy+dz*dz-proj*proj));
+    rSum+=r; r2Sum+=r*r;
+  }
+  const h = maxP - minP;
+  const rMean = rSum / n;
+  const rStd = Math.sqrt(Math.max(0, r2Sum/n - rMean*rMean));
+  const cv = rStd / (rMean + 1e-9);
+  const d = 2 * rMean;
+  return { h, d, cv };
+}
+
+function classifyComp(geom) {
+  if (!geom) return 'jaw';
+  const { h, d, cv } = geom;
+  if (cv > 0.15) return 'jaw';
+  if (h > 32 && h < 42 && d > 4 && d < 7)   return 'index';
+  if (h > 15 && h < 32 && d > 3 && d < 5.5) return 'implant';
+  return 'jaw';
+}
+
+function subsample(faceIndices, target) {
+  if (faceIndices.length <= target) return faceIndices;
+  const step = faceIndices.length / target;
+  const out = [];
+  for (let i = 0; i < target; i++) out.push(faceIndices[Math.floor(i * step)]);
+  return out;
+}
+
+function buildBinarySTL(vertices, faces, selectedFaceIndices) {
+  const n = selectedFaceIndices.length;
+  const buf = new ArrayBuffer(84 + n * 50);
+  const view = new DataView(buf);
+  view.setUint32(80, n, true);
+  let off = 84;
+  for (const f of selectedFaceIndices) {
+    const v0=faces[f*3], v1=faces[f*3+1], v2=faces[f*3+2];
+    const ax=vertices[v0*3], ay=vertices[v0*3+1], az=vertices[v0*3+2];
+    const bx=vertices[v1*3], by=vertices[v1*3+1], bz=vertices[v1*3+2];
+    const cx=vertices[v2*3], cy=vertices[v2*3+1], cz=vertices[v2*3+2];
+    const ex=bx-ax,ey=by-ay,ez=bz-az, fx=cx-ax,fy=cy-ay,fz=cz-az;
+    const nx=ey*fz-ez*fy, ny=ez*fx-ex*fz, nz=ex*fy-ey*fx;
+    const nl=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
+    view.setFloat32(off,nx/nl,true); off+=4;
+    view.setFloat32(off,ny/nl,true); off+=4;
+    view.setFloat32(off,nz/nl,true); off+=4;
+    view.setFloat32(off,ax,true); off+=4; view.setFloat32(off,ay,true); off+=4; view.setFloat32(off,az,true); off+=4;
+    view.setFloat32(off,bx,true); off+=4; view.setFloat32(off,by,true); off+=4; view.setFloat32(off,bz,true); off+=4;
+    view.setFloat32(off,cx,true); off+=4; view.setFloat32(off,cy,true); off+=4; view.setFloat32(off,cz,true); off+=4;
+    view.setUint16(off,0,true); off+=2;
+  }
+  return buf;
+}
+
+async function preprocessSTL(buffer) {
+  const { vertices, faces, numFaces, numVerts } = parseBinarySTLWelded(buffer);
+  const comps = splitComponents(numVerts, numFaces, faces);
+
+  let selected = [];
+  let nJaw=0, nImpl=0;
+  for (const fi of comps) {
+    const geom = computeGeom(vertices, faces, fi);
+    const type = classifyComp(geom);
+    if (type === 'jaw') {
+      nJaw++;
+      selected = selected.concat(subsample(fi, JAW_TARGET_FACES));
+    } else {
+      nImpl++;
+      selected = selected.concat(fi); // 植體/INDEX 保留全部面
+    }
+  }
+  console.log(`[前端壓縮] ${numFaces}→${selected.length} 面，顎骨×${nJaw}，植體/INDEX×${nImpl}`);
+  return buildBinarySTL(vertices, faces, selected);
+}
+
+// ══════════════════════════════════════════════════════
+// Three.js 場景初始化
+// ══════════════════════════════════════════════════════
+THREE.STLLoader = class {
+  constructor(manager) { this.manager = manager; }
+  parse(data) {
+    const bin = this.ensureBinary(data);
+    return this.isBinary(bin) ? this.parseBinary(bin) : this.parseASCII(this.ensureString(data));
+  }
+  isBinary(data) {
+    const expect = data.byteLength >= 84 ? (new DataView(data)).getUint32(80, true) * 50 + 84 : 0;
+    if (expect === data.byteLength) return true;
+    const header = new Uint8Array(data, 0, Math.min(256, data.byteLength));
+    for (let i = 0; i < header.length; i++) { if (header[i] > 127) return true; }
+    return false;
+  }
+  ensureBinary(buf) {
+    if (typeof buf === 'string') {
+      const ab = new ArrayBuffer(buf.length); const ia = new Uint8Array(ab);
+      for (let i = 0; i < buf.length; i++) ia[i] = buf.charCodeAt(i) & 0xff;
+      return ab;
+    }
+    return buf.buffer !== undefined ? buf.buffer : buf;
+  }
+  ensureString(buf) {
+    if (typeof buf !== 'string') return new TextDecoder().decode(new Uint8Array(buf));
+    return buf;
+  }
+  parseBinary(data) {
+    const reader = new DataView(data);
+    const faces = reader.getUint32(80, true);
+    const geo = new THREE.BufferGeometry();
+    const verts = new Float32Array(faces * 3 * 3);
+    const norms = new Float32Array(faces * 3 * 3);
+    let offset = 84;
+    for (let f = 0; f < faces; f++) {
+      const nx=reader.getFloat32(offset,true),ny=reader.getFloat32(offset+4,true),nz=reader.getFloat32(offset+8,true);
+      offset += 12;
+      for (let v = 0; v < 3; v++) {
+        const idx = f*9+v*3;
+        verts[idx]  =reader.getFloat32(offset,true); verts[idx+1]=reader.getFloat32(offset+4,true); verts[idx+2]=reader.getFloat32(offset+8,true);
+        norms[idx]=nx; norms[idx+1]=ny; norms[idx+2]=nz;
+        offset+=12;
+      }
+      offset+=2;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(verts,3));
+    geo.setAttribute('normal',   new THREE.BufferAttribute(norms,3));
+    return geo;
+  }
+  parseASCII(data) {
+    const geo = new THREE.BufferGeometry(); const verts=[],norms=[];
+    const patt=/facet([\s\S]*?)endfacet/g; let m;
+    while((m=patt.exec(data))!==null){
+      const lines=m[0].split('\n'); let nx=0,ny=0,nz=0;
+      lines.forEach(l=>{
+        l=l.trim();
+        if(l.startsWith('facet normal')){const p=l.split(/\s+/);nx=+p[2];ny=+p[3];nz=+p[4];}
+        else if(l.startsWith('vertex')){const p=l.split(/\s+/);verts.push(+p[1],+p[2],+p[3]);norms.push(nx,ny,nz);}
+      });
+    }
+    geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(verts),3));
+    geo.setAttribute('normal',  new THREE.BufferAttribute(new Float32Array(norms),3));
+    return geo;
+  }
+};
+
+const canvas = document.getElementById('canvas3d');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0a18);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 10000);
+camera.position.set(0, -200, 150);
+camera.up.set(0, 0, 1);
+camera.lookAt(0, 0, 0);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const dLight = new THREE.DirectionalLight(0xffffff, 0.8);
+dLight.position.set(100, -100, 200); scene.add(dLight);
+const dLight2 = new THREE.DirectionalLight(0xaabbff, 0.3);
+dLight2.position.set(-100, 100, -100); scene.add(dLight2);
+
+let isOrbiting=false,isPanning=false,lastX=0,lastY=0;
+let spherical={theta:0,phi:1.0,r:200},target=new THREE.Vector3();
+
+function updateCamera(){
+  camera.position.set(
+    target.x + spherical.r*Math.sin(spherical.phi)*Math.sin(spherical.theta),
+    target.y - spherical.r*Math.sin(spherical.phi)*Math.cos(spherical.theta),
+    target.z + spherical.r*Math.cos(spherical.phi)
+  );
+  camera.lookAt(target);
+}
+
+canvas.addEventListener('mousedown', e=>{
+  if(e.button===0) isOrbiting=true;
+  else if(e.button===2) isPanning=true;
+  lastX=e.clientX; lastY=e.clientY;
+});
+canvas.addEventListener('contextmenu', e=>e.preventDefault());
+window.addEventListener('mouseup', ()=>{isOrbiting=false;isPanning=false;});
+window.addEventListener('mousemove', e=>{
+  if(!isOrbiting && !isPanning) return;
+  const dx=e.clientX-lastX, dy=e.clientY-lastY;
+  if(isOrbiting){
+    spherical.theta -= dx*0.008;
+    spherical.phi   = Math.max(0.05, Math.min(Math.PI-0.05, spherical.phi - dy*0.008));
+  } else {
+    const right=new THREE.Vector3(); camera.getWorldDirection(right);
+    const up2=camera.up.clone();
+    const r2=new THREE.Vector3().crossVectors(right, up2).normalize();
+    const u2=new THREE.Vector3().crossVectors(r2, right).normalize();
+    const scale=spherical.r*0.001;
+    target.addScaledVector(r2, -dx*scale);
+    target.addScaledVector(u2,  dy*scale);
+  }
+  lastX=e.clientX; lastY=e.clientY;
+  updateCamera();
+});
+canvas.addEventListener('wheel', e=>{
+  spherical.r = Math.max(5, Math.min(2000, spherical.r * (1 + e.deltaY*0.001)));
+  updateCamera();
+}, {passive:true});
+
+let touches={};
+canvas.addEventListener('touchstart', e=>{
+  Array.from(e.touches).forEach(t=>touches[t.identifier]={x:t.clientX,y:t.clientY});
+});
+canvas.addEventListener('touchmove', e=>{
+  e.preventDefault();
+  const tArr=Array.from(e.touches);
+  if(tArr.length===1){
+    const t=tArr[0], prev=touches[t.identifier]||{x:t.clientX,y:t.clientY};
+    const dx=t.clientX-prev.x, dy=t.clientY-prev.y;
+    spherical.theta -= dx*0.008;
+    spherical.phi   = Math.max(0.05,Math.min(Math.PI-0.05, spherical.phi-dy*0.008));
+    updateCamera();
+  }
+  tArr.forEach(t=>touches[t.identifier]={x:t.clientX,y:t.clientY});
+},{passive:false});
+
+function onResize(){
+  const W=canvas.clientWidth, H=canvas.clientHeight;
+  renderer.setSize(W,H,false);
+  camera.aspect=W/H; camera.updateProjectionMatrix();
+}
+new ResizeObserver(onResize).observe(canvas);
+onResize();
+(function animate(){requestAnimationFrame(animate);renderer.render(scene,camera);})();
+
+const MAT_JAW  = new THREE.MeshPhongMaterial({color:0xD4A88A, transparent:true, opacity:.55, side:THREE.DoubleSide});
+const MAT_IMPL = new THREE.MeshPhongMaterial({color:0x9AB4CC, transparent:true, opacity:.90});
+const MAT_ABUT = new THREE.MeshPhongMaterial({color:0xFFD700, transparent:false,opacity:1.0});
+const MAT_INPUT= new THREE.MeshPhongMaterial({color:0x8899bb, transparent:true, opacity:.6, side:THREE.DoubleSide});
+
+let inputMesh=null, outputGroup=null;
+
+function clearScene(){
+  if(inputMesh){ scene.remove(inputMesh); inputMesh.geometry.dispose(); inputMesh=null; }
+  if(outputGroup){ scene.remove(outputGroup); outputGroup=null; }
+}
+
+function b64ToArrayBuffer(b64){
+  const bin=atob(b64); const buf=new ArrayBuffer(bin.length); const ia=new Uint8Array(buf);
+  for(let i=0;i<bin.length;i++) ia[i]=bin.charCodeAt(i);
+  return buf;
+}
+
+function loadSTLGeo(ab){ return new THREE.STLLoader().parse(ab); }
+
+function fitView(geo){
+  geo.computeBoundingBox();
+  const box=geo.boundingBox, ctr=new THREE.Vector3();
+  box.getCenter(ctr);
+  const size=new THREE.Vector3(); box.getSize(size);
+  target.copy(ctr);
+  spherical.r = size.length()*0.9;
+  spherical.theta=0.3; spherical.phi=1.0;
+  updateCamera();
+}
+
+function showInput(ab){
+  clearScene();
+  const geo=loadSTLGeo(ab);
+  geo.computeVertexNormals();
+  inputMesh=new THREE.Mesh(geo, MAT_INPUT);
+  scene.add(inputMesh);
+  fitView(geo);
+  document.getElementById('viewerLabel').innerHTML='<strong>上傳 STL</strong>分析前預覽';
+  document.getElementById('legend').style.display='none';
+}
+
+function showOutput(implB64, abutB64){
+  // 保留原始顎骨 mesh（上傳時已載入），只疊加植體+支台齒
+  if(inputMesh){ inputMesh.material = MAT_JAW; }
+  if(outputGroup){ scene.remove(outputGroup); outputGroup=null; }
+  outputGroup = new THREE.Group();
+  [[implB64,MAT_IMPL],[abutB64,MAT_ABUT]].forEach(([b64,mat])=>{
+    if(!b64) return;
+    const geo=loadSTLGeo(b64ToArrayBuffer(b64));
+    geo.computeVertexNormals();
+    outputGroup.add(new THREE.Mesh(geo,mat));
+  });
+  scene.add(outputGroup);
+  document.getElementById('viewerLabel').innerHTML='<strong>分析結果</strong>顎骨 · 植體 · 調整角度';
+  document.getElementById('legend').style.display='block';
+}
+
+// ══════════════════════════════════════════════════════
+// 上傳互動
+// ══════════════════════════════════════════════════════
+const uploadZone=document.getElementById('uploadZone');
+const fileInput=document.getElementById('fileInput');
+const btnAnalyze=document.getElementById('btnAnalyze');
+let selectedFile=null;
+
+uploadZone.addEventListener('click',()=>fileInput.click());
+uploadZone.addEventListener('dragover',e=>{e.preventDefault();uploadZone.classList.add('drag-over');});
+uploadZone.addEventListener('dragleave',()=>uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop',e=>{
+  e.preventDefault(); uploadZone.classList.remove('drag-over');
+  if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change',e=>{ if(e.target.files[0]) handleFile(e.target.files[0]); });
+
+function handleFile(f){
+  if(!f.name.toLowerCase().endsWith('.stl')){ showError('請選擇 .stl 檔案'); return; }
+  selectedFile=f;
+  uploadZone.querySelector('strong').textContent=f.name;
+  uploadZone.querySelector('p').textContent=(f.size/1024/1024).toFixed(1)+' MB';
+  btnAnalyze.disabled=false;
+  hideError();
+  const reader=new FileReader();
+  reader.onload=e=>showInput(e.target.result);
+  reader.readAsArrayBuffer(f);
+}
+
+btnAnalyze.addEventListener('click', async ()=>{
+  if(!selectedFile) return;
+  const spinner=document.getElementById('spinner');
+  const spinnerMsg=document.getElementById('spinnerMsg');
+  spinner.style.display='block';
+  btnAnalyze.disabled=true;
+  hideError();
+  document.getElementById('resultCard').style.display='none';
+
+  try{
+    let uploadFile = selectedFile;
+
+    // 大檔案：先在瀏覽器端壓縮顎骨，保留植體全精度
+    if(selectedFile.size > PREPROCESS_THRESHOLD){
+      spinnerMsg.textContent = '前端智慧壓縮顎骨（植體保留原始精度）…';
+      const rawBuf = await selectedFile.arrayBuffer();
+      const compressedBuf = await preprocessSTL(rawBuf);
+      const compMB = (compressedBuf.byteLength/1024/1024).toFixed(1);
+      uploadFile = new File([compressedBuf], selectedFile.name, {type:'model/stl'});
+      spinnerMsg.textContent = `壓縮完成（${compMB} MB），伺服器分析中…`;
+    } else {
+      spinnerMsg.textContent = '分析運算中，約需 20–60 秒…';
+    }
+
+    const jawType = document.querySelector('input[name="jawType"]:checked')?.value || 'auto';
+    const fd=new FormData(); fd.append('stl', uploadFile); fd.append('jaw_type', jawType);
+    const res=await fetch('/analyze',{method:'POST',body:fd});
+    const data=await res.json();
+    if(data.needs_index){
+      showIndexPanel(data.implant_stl, data.jaw_preview_stl);
+      return;
+    }
+    if(!data.success){ showError(data.error||'分析失敗'); return; }
+    renderResult(data);
+  } catch(e){ showError('網路錯誤：'+e.message); }
+  finally{ spinner.style.display='none'; btnAnalyze.disabled=false; }
+});
+
+function renderResult(d){
+  document.getElementById('statN').textContent = d.n_implants + ' 支';
+  document.getElementById('statMax').textContent = d.max_pairwise + '°';
+
+  const badge=document.getElementById('methodBadge');
+  if(d.triggered){
+    badge.textContent='窮舉法'; badge.className='badge badge-orange';
+  } else {
+    badge.textContent='Greedy'; badge.className='badge badge-green';
+  }
+
+  const tbody=document.getElementById('implTbody');
+  tbody.innerHTML='';
+  d.details.forEach(r=>{
+    const jaw=r.is_upper
+      ? '<span class="jaw-badge jaw-upper">上顎</span>'
+      : '<span class="jaw-badge jaw-lower">下顎</span>';
+    tbody.innerHTML+=`<tr>
+      <td>${r.implant_no}</td>
+      <td>${r.raw}</td>
+      <td><b>${r.angle}</b></td>
+      <td>${jaw}</td>
+    </tr>`;
+  });
+
+  if(d.abutment_stl){
+    const ab=b64ToArrayBuffer(d.abutment_stl);
+    const blob=new Blob([ab],{type:'model/stl'});
+    const url=URL.createObjectURL(blob);
+    const dl=document.getElementById('btnDl');
+    dl.href=url; dl.download='changcheng_output.stl';
+  }
+
+  document.getElementById('resultCard').style.display='block';
+  showOutput(d.implant_stl, d.abutment_stl);
+}
+
+function showError(msg){
+  const b=document.getElementById('errorBox');
+  b.textContent=msg; b.style.display='block';
+}
+function hideError(){ document.getElementById('errorBox').style.display='none'; }
+</script>
+
+<!-- ═══════ INDEX 軸向指定面板 ═══════ -->
+<div id="indexOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:#0d0d1e;display:none;flex-direction:row;">
+  <div id="indexSidebar" style="width:300px;min-width:300px;padding:24px 20px;background:#12122a;border-right:1px solid #2a2a4a;display:flex;flex-direction:column;gap:18px;overflow-y:auto;">
+    <div>
+      <div style="font-size:13px;color:#aaa;margin-bottom:4px;">第二步</div>
+      <div style="font-size:18px;font-weight:600;color:#e0e0ff;">指定 INDEX 軸向</div>
+    </div>
+    <div style="background:#2a1a4a;border:1px solid #5a3a8a;border-radius:8px;padding:12px;font-size:12px;color:#c090f0;line-height:1.6;">
+      ⚠️ STL 中找不到 INDEX 圓柱體<br>請用滑桿設定你的 INDEX 方向<br>黃色箭頭 = 你指定的 INDEX 方向
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+          <b>左右偏轉（azimuth）</b><span id="idxAzVal" style="color:#888;font-size:12px;">0°</span>
+        </div>
+        <input type="range" id="idxAz" min="-45" max="45" value="0" step="1"
+          style="width:100%;-webkit-appearance:none;height:6px;border-radius:3px;background:#2a2a4a;outline:none;"
+          oninput="updateIndexArrow()">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-top:4px;">
+          <span>← 偏左45°</span><span>偏右45° →</span>
+        </div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+          <b>前後傾斜（tilt）</b><span id="idxTiltVal" style="color:#888;font-size:12px;">0°</span>
+        </div>
+        <input type="range" id="idxTilt" min="-30" max="30" value="0" step="1"
+          style="width:100%;-webkit-appearance:none;height:6px;border-radius:3px;background:#2a2a4a;outline:none;"
+          oninput="updateIndexArrow()">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-top:4px;">
+          <span>← 偏前30°</span><span>偏後30° →</span>
+        </div>
+      </div>
+    </div>
+    <div style="background:#0d0d20;border:1px solid #2a2a4a;border-radius:8px;padding:12px;font-size:12px;color:#888;line-height:2;">
+      INDEX 向量：<br><b id="idxVecDisplay" style="color:#c0b0ff;">( 0.000, 0.000, 1.000 )</b>
+    </div>
+    <button onclick="confirmIndexDir()"
+      style="background:linear-gradient(135deg,#6050c0,#4030a0);color:#fff;border:none;border-radius:8px;padding:14px;font-size:14px;cursor:pointer;font-weight:600;">
+      ✓ 確認 INDEX 方向，開始分析
+    </button>
+    <button onclick="document.getElementById('indexOverlay').style.display='none'"
+      style="background:transparent;color:#888;border:1px solid #333;border-radius:8px;padding:10px;font-size:13px;cursor:pointer;">
+      ← 返回，重新上傳
+    </button>
+  </div>
+  <canvas id="indexCanvas" style="flex:1;display:block;"></canvas>
+</div>
+
+<script>
+// ── INDEX 面板 Three.js ──
+let _idxScene, _idxRenderer, _idxCamera, _idxArrowGroup, _idxArrowMat;
+let _idxTheta=0.4, _idxPhi=0.6, _idxRadius=120;
+let _idxDragging=false, _idxLX=0, _idxLY=0;
+
+function initIndexScene(){
+  const canvas = document.getElementById('indexCanvas');
+  if(_idxRenderer) { _idxRenderer.dispose(); }
+  _idxRenderer = new THREE.WebGLRenderer({canvas, antialias:true});
+  _idxRenderer.setPixelRatio(devicePixelRatio);
+  _idxRenderer.setClearColor(0x0d0d1e);
+  _idxScene = new THREE.Scene();
+  _idxCamera = new THREE.PerspectiveCamera(45,1,0.1,2000);
+  _idxScene.add(new THREE.AmbientLight(0xffffff,0.6));
+  const dl=new THREE.DirectionalLight(0xffffff,0.8); dl.position.set(1,-1,2); _idxScene.add(dl);
+
+  // Arrow group
+  _idxArrowGroup = new THREE.Group();
+  _idxArrowMat = new THREE.MeshPhongMaterial({color:0xf0c040,emissive:0x604010});
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,30,16),_idxArrowMat);
+  shaft.position.y=15;
+  const head=new THREE.Mesh(new THREE.ConeGeometry(1.5,6,16),_idxArrowMat);
+  head.position.y=33;
+  _idxArrowGroup.add(shaft); _idxArrowGroup.add(head);
+  _idxScene.add(_idxArrowGroup);
+
+  canvas.addEventListener('mousedown',e=>{_idxDragging=true;_idxLX=e.clientX;_idxLY=e.clientY;});
+  canvas.addEventListener('mouseup',()=>_idxDragging=false);
+  canvas.addEventListener('mousemove',e=>{
+    if(!_idxDragging)return;
+    _idxTheta-=(e.clientX-_idxLX)*0.008;
+    _idxPhi=Math.max(0.1,Math.min(Math.PI-0.1,_idxPhi+(e.clientY-_idxLY)*0.008));
+    _idxLX=e.clientX;_idxLY=e.clientY;
+    _updateIdxCamera();
+  });
+  canvas.addEventListener('wheel',e=>{
+    _idxRadius=Math.max(30,Math.min(400,_idxRadius+e.deltaY*0.3));
+    _updateIdxCamera();
+  });
+  _updateIdxCamera();
+
+  new ResizeObserver(()=>{
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    _idxRenderer.setSize(w,h,false);
+    _idxCamera.aspect=w/h; _idxCamera.updateProjectionMatrix();
+  }).observe(canvas);
+  const w=canvas.clientWidth||canvas.offsetWidth||800, h=canvas.clientHeight||canvas.offsetHeight||600;
+  _idxRenderer.setSize(w,h,false); _idxCamera.aspect=w/h; _idxCamera.updateProjectionMatrix();
+
+  (function loop(){ requestAnimationFrame(loop); _idxRenderer.render(_idxScene,_idxCamera); })();
+}
+
+function _updateIdxCamera(){
+  const r=_idxRadius,p=_idxPhi,t=_idxTheta;
+  _idxCamera.position.set(r*Math.sin(p)*Math.sin(t),-r*Math.sin(p)*Math.cos(t),r*Math.cos(p));
+  _idxCamera.lookAt(0,0,0);
+}
+
+function _loadStlIntoScene(b64, mat){
+  if(!b64) return;
+  const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  const loader=new THREE.STLLoader();
+  const geo=loader.parse(bytes.buffer);
+  geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,mat);
+  _idxScene.add(mesh);
+  // Auto-fit radius
+  geo.computeBoundingSphere();
+  if(geo.boundingSphere) _idxRadius=Math.max(_idxRadius, geo.boundingSphere.radius*2.5);
+  _updateIdxCamera();
+}
+
+function showIndexPanel(implStl, jawStl){
+  const overlay=document.getElementById('indexOverlay');
+  overlay.style.display='flex';
+  document.getElementById('idxAz').value=0;
+  document.getElementById('idxTilt').value=0;
+  updateIndexArrow();
+  setTimeout(()=>{
+    initIndexScene();
+    if(jawStl) _loadStlIntoScene(jawStl, new THREE.MeshPhongMaterial({color:0x7a6a5a,transparent:true,opacity:0.5,side:THREE.DoubleSide}));
+    if(implStl) _loadStlIntoScene(implStl, new THREE.MeshPhongMaterial({color:0x9090a8}));
+  }, 50);
+}
+
+function updateIndexArrow(){
+  const az=parseFloat(document.getElementById('idxAz').value);
+  const tilt=parseFloat(document.getElementById('idxTilt').value);
+  document.getElementById('idxAzVal').textContent=(az>=0?'+':'')+az+'°';
+  document.getElementById('idxTiltVal').textContent=(tilt>=0?'+':'')+tilt+'°';
+  if(!_idxArrowGroup) return;
+  const azR=az*Math.PI/180, tiltR=tilt*Math.PI/180;
+  const ax=new THREE.Euler(tiltR,0,azR,'ZXY');
+  _idxArrowGroup.rotation.copy(ax);
+  const dir=new THREE.Vector3(0,0,1).applyEuler(ax);
+  document.getElementById('idxVecDisplay').textContent=
+    '( '+dir.x.toFixed(3)+', '+dir.y.toFixed(3)+', '+dir.z.toFixed(3)+' )';
+}
+
+function confirmIndexDir(){
+  const az=parseFloat(document.getElementById('idxAz').value);
+  const tilt=parseFloat(document.getElementById('idxTilt').value);
+  document.getElementById('indexOverlay').style.display='none';
+  // Resubmit with index angles
+  const jawType=document.querySelector('input[name="jawType"]:checked')?.value||'auto';
+  const fd=new FormData();
+  fd.append('stl', selectedFile);
+  fd.append('jaw_type', jawType);
+  fd.append('index_az', String(az));
+  fd.append('index_tilt', String(tilt));
+  spinner.style.display='flex';
+  btnAnalyze.disabled=true;
+  fetch('/analyze',{method:'POST',body:fd})
+    .then(r=>r.json())
+    .then(data=>{
+      if(!data.success){ showError(data.error||'分析失敗'); return; }
+      renderResult(data);
+    })
+    .catch(e=>showError('網路錯誤：'+e.message))
+    .finally(()=>{ spinner.style.display='none'; btnAnalyze.disabled=false; });
+}
+</script>
+</body>
+</html>
