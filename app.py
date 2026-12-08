@@ -126,26 +126,14 @@ def analyze():
         raw_bytes = request.files['stl'].read()
         jaw_type = request.form.get('jaw_type', 'auto')  # 'upper' / 'lower' / 'auto'
         mesh = trimesh.load(io.BytesIO(raw_bytes), force='mesh', file_type='stl')
-        # 大檔案預先降採樣：跳面法，避免 simplify OOM
-        if len(mesh.faces) > 300000:
-            _step = max(2, len(mesh.faces) // 300000)
+        # 大檔案預先降採樣：跳面法，確保 split() 不 OOM（Render 512MB 限制）
+        # 目標：≤ 50000 面；用天花板除法確保 step 足夠大
+        _MAX_FACES = 50_000
+        if len(mesh.faces) > _MAX_FACES:
+            import math as _m
+            _step = _m.ceil(len(mesh.faces) / _MAX_FACES)
             mesh = trimesh.Trimesh(vertices=mesh.vertices, faces=mesh.faces[::_step], process=False)
             mesh.remove_unreferenced_vertices()
-
-        # ── 大檔案預降採樣：超過 15 萬面先整體壓縮，避免 OOM ──
-        PRE_DECIMATE_LIMIT = 150_000
-        if len(mesh.faces) > PRE_DECIMATE_LIMIT:
-            try:
-                import fast_simplification as _fs
-                _r = max(0.1, min(0.98, 1.0 - PRE_DECIMATE_LIMIT / len(mesh.faces)))
-                _pts, _fcs = _fs.simplify(
-                    mesh.vertices.astype(np.float32),
-                    mesh.faces.astype(np.int32),
-                    target_reduction=float(_r)
-                )
-                mesh = trimesh.Trimesh(vertices=_pts, faces=_fcs)
-            except Exception:
-                pass   # 壓縮失敗就繼續用原始 mesh
 
         comps = mesh.split(only_watertight=False)
 
