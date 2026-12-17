@@ -702,12 +702,17 @@ function updateV2Arrow() {
   const azR = az*Math.PI/180, tiltR = tilt*Math.PI/180;
   const ax = typeof THREE !== 'undefined' ? new THREE.Euler(tiltR,0,azR,'ZXY') : null;
   if(ax) {
-    const dir = new THREE.Vector3(0,0,1).applyEuler(ax);
+    // 上顎：箭頭預設朝上；下顎：預設朝下（自動：朝上）。軸向為無方向直線，翻轉不影響分析結果
+    const jawSel = document.querySelector('input[name="jawType"]:checked');
+    const down = !!(jawSel && jawSel.value === 'lower');
+    const dir = new THREE.Vector3(0,0,down?-1:1).applyEuler(ax);
     const vecEl = document.getElementById('v2VecDisplay');
     if(vecEl) vecEl.textContent = '( '+dir.x.toFixed(3)+', '+dir.y.toFixed(3)+', '+dir.z.toFixed(3)+' )';
     // Update INDEX arrow in preview scene if exists
     if(window._v2IndexArrow) {
-      window._v2IndexArrow.rotation.copy(ax);
+      const q = new THREE.Quaternion().setFromEuler(ax);
+      if(down) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), Math.PI));
+      window._v2IndexArrow.quaternion.copy(q);
     }
   }
 }
@@ -733,6 +738,8 @@ function updateV2Arrow() {
     setTimeout(waitForScene, 500);
   }
 })();
+// 切換上 / 下 / 自動顎別時，更新箭頭預設方向
+document.querySelectorAll('input[name="jawType"]').forEach(function(r){ r.addEventListener('change', updateV2Arrow); });
 </script>
 </body>
 </html>
