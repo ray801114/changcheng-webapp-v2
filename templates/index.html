@@ -702,17 +702,17 @@ function hideError(){ document.getElementById('errorBox').style.display='none'; 
   // 圓盤與邊框
   var discMat = new THREE.MeshBasicMaterial({color:0x5aa0ff, transparent:true, opacity:0.32, side:THREE.DoubleSide, depthTest:false, depthWrite:false});
   var rimMat  = new THREE.MeshBasicMaterial({color:0x9cc4ff, transparent:true, opacity:0.9, side:THREE.DoubleSide, depthTest:false, depthWrite:false});
-  var disc0 = new THREE.Mesh(new THREE.CircleGeometry(BASE_R, 64), discMat);
-  var rim   = new THREE.Mesh(new THREE.RingGeometry(BASE_R - 0.8, BASE_R, 64), rimMat);
-  disc0.renderOrder = 997; rim.renderOrder = 998;
+  var disc0 = new THREE.Mesh(new THREE.CircleGeometry(BASE_R * 2, 64), discMat);
+  var rim   = new THREE.Mesh(new THREE.RingGeometry(BASE_R * 2 - 0.8, BASE_R * 2, 64), rimMat);
+  disc0.renderOrder = 995; rim.renderOrder = 996;
   disc.add(disc0); disc.add(rim);
 
   // 法線箭頭（沿圓盤 +Z，穿過圓盤中心）
   var arrMat = new THREE.MeshPhongMaterial({color:0xf0c040, emissive:0x604010, depthTest:false, transparent:true, opacity:0.95});
-  var shaft = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 60, 16), arrMat);
+  var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 30, 16), arrMat);
   shaft.rotation.x = Math.PI/2;
-  var head = new THREE.Mesh(new THREE.ConeGeometry(2.8, 9, 16), arrMat);
-  head.rotation.x = Math.PI/2; head.position.z = 34.5;
+  var head = new THREE.Mesh(new THREE.ConeGeometry(1.4, 4.5, 16), arrMat);
+  head.rotation.x = Math.PI/2; head.position.z = 17.25;
   shaft.renderOrder = 999; head.renderOrder = 999;
   disc.add(shaft); disc.add(head);
 
@@ -723,12 +723,12 @@ function hideError(){ document.getElementById('errorBox').style.display='none'; 
   var picks = [], ringMats = {};
   ['x','y','z'].forEach(function(k){
     var mat  = new THREE.MeshBasicMaterial({color:COL[k], transparent:true, opacity:0.85, depthTest:false, depthWrite:false});
-    var ring = new THREE.Mesh(new THREE.TorusGeometry(RAD[k], 1.1, 12, 96), mat);
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(RAD[k], 0.55, 12, 96), mat);
     var pick = new THREE.Mesh(new THREE.TorusGeometry(RAD[k], 3.6, 8, 64),
                new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthTest:false, depthWrite:false}));
     if(k === 'x'){ ring.rotation.y = Math.PI/2; pick.rotation.y = Math.PI/2; }
     if(k === 'y'){ ring.rotation.x = Math.PI/2; pick.rotation.x = Math.PI/2; }
-    ring.renderOrder = 996; pick.renderOrder = 996;
+    ring.renderOrder = 997; pick.renderOrder = 997;
     pick.userData.axis = k;
     root.add(ring); root.add(pick);
     picks.push(pick); ringMats[k] = mat;
