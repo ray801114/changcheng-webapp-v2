@@ -100,30 +100,25 @@ table.impl-tbl tr:last-child td{border:none}
       </div>
 
       
-      <!-- INDEX 軸向滑桿 (v2: 永遠顯示) -->
+      <!-- INDEX 軸向（圓盤）：圓盤法線 = INDEX 軸向 -->
       <div id="indexSliderPanel" style="margin:0 0 10px 0;">
-        <div style="font-size:11px;color:#8899bb;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">📐 INDEX 軸向</div>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <div>
-            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
-              <span>左右偏轉（azimuth）</span><b id="v2AzVal" style="color:#c0b0ff;">0°</b>
-            </div>
-            <input type="range" id="v2Az" min="-180" max="180" value="0" step="1"
-              style="width:100%;-webkit-appearance:none;height:5px;border-radius:3px;background:#2a3050;outline:none;"
-              oninput="updateV2Arrow()">
-          </div>
-          <div>
-            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
-              <span>前後傾斜（tilt）</span><b id="v2TiltVal" style="color:#c0b0ff;">0°</b>
-            </div>
-            <input type="range" id="v2Tilt" min="-180" max="180" value="0" step="1"
-              style="width:100%;-webkit-appearance:none;height:5px;border-radius:3px;background:#2a3050;outline:none;"
-              oninput="updateV2Arrow()">
-          </div>
-          <div style="font-size:11px;color:#556;padding:4px 0;">
-            向量：<span id="v2VecDisplay">( 0.000, 0.000, 1.000 )</span>
-          </div>
+        <div style="font-size:11px;color:#8899bb;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">📐 INDEX 軸向（圓盤）</div>
+        <div style="font-size:12px;color:#8899bb;line-height:1.6;margin-bottom:8px;">
+          在右側 3D 畫面拖曳彩色環來旋轉圓盤，INDEX 軸向＝<b style="color:#e2b96f;">垂直於圓盤</b>的方向（黃色箭頭）。<br>
+          <span style="color:#ff7a7a;">● X 軸</span>　<span style="color:#6fe07e;">● Y 軸</span>　<span style="color:#6aa6ff;">● Z 軸</span>
         </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+          <span>傾斜（與垂直線夾角）</span><b id="v2TiltVal" style="color:#c0b0ff;">0°</b>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+          <span>方位角</span><b id="v2AzVal" style="color:#c0b0ff;">0°</b>
+        </div>
+        <div style="font-size:11px;color:#556;padding:4px 0;">
+          向量：<span id="v2VecDisplay">( 0.000, 0.000, 1.000 )</span>
+        </div>
+        <button type="button" id="v2Reset" style="margin-top:4px;width:100%;padding:6px;background:#1a3060;border:1px solid #3a5a9f;border-radius:6px;color:#c8d8f0;font-size:12px;cursor:pointer;">↺ 重設方向（上顎朝上／下顎朝下）</button>
+        <input type="hidden" id="v2Az" value="0">
+        <input type="hidden" id="v2Tilt" value="0">
       </div>
 
 <button class="btn-analyze" id="btnAnalyze" disabled>📌 開始分析</button>
@@ -542,7 +537,7 @@ function fitView(geo){
   box.getCenter(ctr);
   const size=new THREE.Vector3(); box.getSize(size);
   target.copy(ctr);
-  if(window._v2IndexArrow) window._v2IndexArrow.position.copy(ctr);   // INDEX 箭頭置於模型中央
+  if(window._v2PlaceGizmo) window._v2PlaceGizmo(ctr, size.length());   // INDEX 圓盤置於模型中央
   spherical.r = size.length()*0.9;
   spherical.theta=0.3; spherical.phi=1.0;
   updateCamera();
@@ -692,54 +687,153 @@ function hideError(){ document.getElementById('errorBox').style.display='none'; 
 
 
 <script>
-function updateV2Arrow() {
-  const az = parseFloat(document.getElementById('v2Az')?.value || '0');
-  const tilt = parseFloat(document.getElementById('v2Tilt')?.value || '0');
-  const azEl = document.getElementById('v2AzVal');
-  const tiltEl = document.getElementById('v2TiltVal');
-  if(azEl) azEl.textContent = (az>=0?'+':'')+az+'°';
-  if(tiltEl) tiltEl.textContent = (tilt>=0?'+':'')+tilt+'°';
-  const azR = az*Math.PI/180, tiltR = tilt*Math.PI/180;
-  const ax = typeof THREE !== 'undefined' ? new THREE.Euler(tiltR,0,azR,'ZXY') : null;
-  if(ax) {
-    // 上顎：箭頭預設朝上；下顎：預設朝下（自動：朝上）。軸向為無方向直線，翻轉不影響分析結果
-    const jawSel = document.querySelector('input[name="jawType"]:checked');
-    const down = !!(jawSel && jawSel.value === 'lower');
-    const dir = new THREE.Vector3(0,0,down?-1:1).applyEuler(ax);
-    const vecEl = document.getElementById('v2VecDisplay');
-    if(vecEl) vecEl.textContent = '( '+dir.x.toFixed(3)+', '+dir.y.toFixed(3)+', '+dir.z.toFixed(3)+' )';
-    // Update INDEX arrow in preview scene if exists
-    if(window._v2IndexArrow) {
-      const q = new THREE.Quaternion().setFromEuler(ax);
-      if(down) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), Math.PI));
-      window._v2IndexArrow.quaternion.copy(q);
-    }
+// ══════════════════════════════════════════════════════
+// INDEX 軸向：圓盤 + 三軸旋轉環（圓盤法線 = INDEX 軸向）
+// ══════════════════════════════════════════════════════
+(function(){
+  var ORIENT = new THREE.Quaternion();   // 使用者旋轉（預設：單位四元數）
+  var FLIP_X = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), Math.PI);
+  var BASE_R = 30;
+  var root = new THREE.Group();          // 位置＝模型中心；縮放＝依模型大小
+  var disc = new THREE.Group();          // 圓盤＋法線箭頭（隨 ORIENT 旋轉）
+  root.add(disc);
+  root.visible = false;                  // 載入 STL 後才顯示
+
+  // 圓盤與邊框
+  var discMat = new THREE.MeshBasicMaterial({color:0x5aa0ff, transparent:true, opacity:0.32, side:THREE.DoubleSide, depthTest:false, depthWrite:false});
+  var rimMat  = new THREE.MeshBasicMaterial({color:0x9cc4ff, transparent:true, opacity:0.9, side:THREE.DoubleSide, depthTest:false, depthWrite:false});
+  var disc0 = new THREE.Mesh(new THREE.CircleGeometry(BASE_R, 64), discMat);
+  var rim   = new THREE.Mesh(new THREE.RingGeometry(BASE_R - 0.8, BASE_R, 64), rimMat);
+  disc0.renderOrder = 997; rim.renderOrder = 998;
+  disc.add(disc0); disc.add(rim);
+
+  // 法線箭頭（沿圓盤 +Z，穿過圓盤中心）
+  var arrMat = new THREE.MeshPhongMaterial({color:0xf0c040, emissive:0x604010, depthTest:false, transparent:true, opacity:0.95});
+  var shaft = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 60, 16), arrMat);
+  shaft.rotation.x = Math.PI/2;
+  var head = new THREE.Mesh(new THREE.ConeGeometry(2.8, 9, 16), arrMat);
+  head.rotation.x = Math.PI/2; head.position.z = 34.5;
+  shaft.renderOrder = 999; head.renderOrder = 999;
+  disc.add(shaft); disc.add(head);
+
+  // 三軸旋轉環（固定在世界 X / Y / Z 軸，半徑略有差異以便點選）
+  var AX  = {x:new THREE.Vector3(1,0,0), y:new THREE.Vector3(0,1,0), z:new THREE.Vector3(0,0,1)};
+  var COL = {x:0xff5a5a, y:0x5adf6a, z:0x5a9bff};
+  var RAD = {x:BASE_R*1.20, y:BASE_R*1.30, z:BASE_R*1.40};
+  var picks = [], ringMats = {};
+  ['x','y','z'].forEach(function(k){
+    var mat  = new THREE.MeshBasicMaterial({color:COL[k], transparent:true, opacity:0.85, depthTest:false, depthWrite:false});
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(RAD[k], 1.1, 12, 96), mat);
+    var pick = new THREE.Mesh(new THREE.TorusGeometry(RAD[k], 3.6, 8, 64),
+               new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthTest:false, depthWrite:false}));
+    if(k === 'x'){ ring.rotation.y = Math.PI/2; pick.rotation.y = Math.PI/2; }
+    if(k === 'y'){ ring.rotation.x = Math.PI/2; pick.rotation.x = Math.PI/2; }
+    ring.renderOrder = 996; pick.renderOrder = 996;
+    pick.userData.axis = k;
+    root.add(ring); root.add(pick);
+    picks.push(pick); ringMats[k] = mat;
+  });
+  scene.add(root);
+
+  // ── 方向計算與介面同步 ──
+  function isDown(){
+    var r = document.querySelector('input[name="jawType"]:checked');
+    return !!(r && r.value === 'lower');
   }
-}
-// Add INDEX arrow to preview scene when file loads
-(function waitForScene(){
-  if(typeof scene !== 'undefined' && scene) {
-    if(!window._v2IndexArrow) {
-      const arrowGrp = new THREE.Group();
-      const mat = new THREE.MeshPhongMaterial({color:0xf0c040,emissive:0x604010,depthTest:false,transparent:true,opacity:0.95});
-      // 箭頭沿 +Z（與下方向量顯示一致），以箭桿中心為旋轉中心
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1,1,36,16),mat);
-      shaft.rotation.x = Math.PI/2;      // Y 軸 → Z 軸
-      const head = new THREE.Mesh(new THREE.ConeGeometry(2.6,8,16),mat);
-      head.rotation.x = Math.PI/2;
-      head.position.z = 22;
-      shaft.renderOrder = 999; head.renderOrder = 999;   // 永遠顯示在最上層
-      arrowGrp.add(shaft); arrowGrp.add(head);
-      scene.add(arrowGrp);
-      window._v2IndexArrow = arrowGrp;
-      updateV2Arrow();
-    }
-  } else {
-    setTimeout(waitForScene, 500);
+  function update(){
+    var down = isDown();
+    var q = ORIENT.clone(); if(down) q.multiply(FLIP_X);
+    disc.quaternion.copy(q);
+    var n = new THREE.Vector3(0, 0, down ? -1 : 1).applyQuaternion(ORIENT);
+    // 後端使用「無方向軸線」：取朝上方向，換算為 (azimuth, tilt)
+    var u = n.clone(); if(u.z < 0) u.negate();
+    var tilt = Math.acos(Math.max(-1, Math.min(1, u.z))) * 180 / Math.PI;
+    var az = (Math.sin(tilt * Math.PI / 180) < 1e-6) ? 0 : Math.atan2(u.x, -u.y) * 180 / Math.PI;
+    document.getElementById('v2TiltVal').textContent = tilt.toFixed(1) + '°';
+    document.getElementById('v2AzVal').textContent = az.toFixed(1) + '°';
+    document.getElementById('v2VecDisplay').textContent = '( ' + n.x.toFixed(3) + ', ' + n.y.toFixed(3) + ', ' + n.z.toFixed(3) + ' )';
+    document.getElementById('v2Tilt').value = tilt.toFixed(3);
+    document.getElementById('v2Az').value = az.toFixed(3);
   }
+  window.updateV2Arrow = update;
+  window._v2PlaceGizmo = function(ctr, modelSize){
+    root.position.copy(ctr);
+    root.scale.setScalar(Math.max(0.3, modelSize * 0.15 / BASE_R));
+    root.visible = true;
+    update();
+  };
+  document.querySelectorAll('input[name="jawType"]').forEach(function(r){ r.addEventListener('change', update); });
+  document.getElementById('v2Reset').addEventListener('click', function(){ ORIENT.identity(); update(); });
+
+  // ── 滑鼠互動：拖曳旋轉環 ──
+  var viewer = canvas.parentElement;
+  var ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  var tmpPlane = new THREE.Plane(), tmpPt = new THREE.Vector3();
+  var drag = null, hoverK = null;
+  function setNdc(e){
+    var r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+  }
+  function hitRing(e){
+    if(!root.visible) return null;
+    root.updateMatrixWorld(true);
+    setNdc(e);
+    var h = ray.intersectObjects(picks, false);
+    return h.length ? h[0].object : null;
+  }
+  function planeVec(axisVec, ctr){
+    tmpPlane.setFromNormalAndCoplanarPoint(axisVec, ctr);
+    return ray.ray.intersectPlane(tmpPlane, tmpPt) ? tmpPt.clone().sub(ctr) : null;
+  }
+  function setHover(k){
+    if(k === hoverK) return;
+    hoverK = k;
+    ['x','y','z'].forEach(function(a){
+      var on = (a === hoverK) || (drag && drag.k === a);
+      ringMats[a].color.setHex(on ? 0xffffff : COL[a]);
+      ringMats[a].opacity = on ? 1 : 0.85;
+    });
+    viewer.style.cursor = hoverK ? 'grab' : '';
+  }
+
+  // capture 階段攔截：點到旋轉環時不觸發視角旋轉
+  viewer.addEventListener('mousedown', function(e){
+    if(e.button !== 0) return;
+    var h = hitRing(e); if(!h) return;
+    var ctr = new THREE.Vector3(); root.getWorldPosition(ctr);
+    var v0 = planeVec(AX[h.userData.axis], ctr); if(!v0) return;
+    drag = {k: h.userData.axis, v0: v0, ctr: ctr};
+    setHover(h.userData.axis);
+    viewer.style.cursor = 'grabbing';
+    e.stopPropagation(); e.preventDefault();
+  }, true);
+
+  window.addEventListener('mousemove', function(e){
+    if(drag){
+      setNdc(e);
+      var A = AX[drag.k];
+      var v1 = planeVec(A, drag.ctr);
+      if(!v1) return;
+      var ang = Math.atan2(new THREE.Vector3().crossVectors(drag.v0, v1).dot(A), drag.v0.dot(v1));
+      if(isFinite(ang) && Math.abs(ang) > 1e-5){
+        ORIENT.premultiply(new THREE.Quaternion().setFromAxisAngle(A, ang)).normalize();
+        drag.v0 = v1;
+        update();
+      }
+      return;
+    }
+    if(e.target !== canvas){ setHover(null); return; }
+    var h = hitRing(e);
+    setHover(h ? h.userData.axis : null);
+  });
+  window.addEventListener('mouseup', function(){
+    if(!drag) return;
+    drag = null; hoverK = '__'; setHover(null);
+  });
+
+  update();
 })();
-// 切換上 / 下 / 自動顎別時，更新箭頭預設方向
-document.querySelectorAll('input[name="jawType"]').forEach(function(r){ r.addEventListener('change', updateV2Arrow); });
 </script>
 </body>
 </html>
