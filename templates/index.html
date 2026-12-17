@@ -542,6 +542,7 @@ function fitView(geo){
   box.getCenter(ctr);
   const size=new THREE.Vector3(); box.getSize(size);
   target.copy(ctr);
+  if(window._v2IndexArrow) window._v2IndexArrow.position.copy(ctr);   // INDEX 箭頭置於模型中央
   spherical.r = size.length()*0.9;
   spherical.theta=0.3; spherical.phi=1.0;
   updateCamera();
@@ -715,11 +716,14 @@ function updateV2Arrow() {
   if(typeof scene !== 'undefined' && scene) {
     if(!window._v2IndexArrow) {
       const arrowGrp = new THREE.Group();
-      const mat = new THREE.MeshPhongMaterial({color:0xf0c040,emissive:0x604010});
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,30,12),mat);
-      shaft.position.y=15;
-      const head = new THREE.Mesh(new THREE.ConeGeometry(1.5,6,12),mat);
-      head.position.y=33;
+      const mat = new THREE.MeshPhongMaterial({color:0xf0c040,emissive:0x604010,depthTest:false,transparent:true,opacity:0.95});
+      // 箭頭沿 +Z（與下方向量顯示一致），以箭桿中心為旋轉中心
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1,1,36,16),mat);
+      shaft.rotation.x = Math.PI/2;      // Y 軸 → Z 軸
+      const head = new THREE.Mesh(new THREE.ConeGeometry(2.6,8,16),mat);
+      head.rotation.x = Math.PI/2;
+      head.position.z = 22;
+      shaft.renderOrder = 999; head.renderOrder = 999;   // 永遠顯示在最上層
       arrowGrp.add(shaft); arrowGrp.add(head);
       scene.add(arrowGrp);
       window._v2IndexArrow = arrowGrp;
