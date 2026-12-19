@@ -262,6 +262,8 @@ def analyze():
             'n_implants':  len(ordered),
             'max_pairwise': round(max_pw, 2),
             'triggered':   method == 'enumeration',
+            'max_index_dev': round(float(result.get('max_index_dev', 0.0)), 2),
+            'index_ok':    bool(result.get('index_ok', True)),
             'details':     details,
             # 前端用原始上傳 mesh 顯示顎骨（已在瀏覽器端），不需傳輸 jaw_stl
             'implant_stl': meshes_to_b64(impl_meshes),
