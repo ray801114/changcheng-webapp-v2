@@ -156,7 +156,12 @@ def select_abutment_angles(impl_axes, idx_ax, raw_angles):
     def residual_range(combo):
         res = [raw_angles[k] - combo[k] for k in range(n)]
         return max(res) - min(res)
-    sorted_combos = sorted(all_combos, key=residual_range)[:TOP_K_COMBOS]
+    # 事前篩選：支台齒與 INDEX 的最小夾角為 |raw - θ|（φ 轉到最佳時），
+    # 任何一根 |raw - θ| > MAX_INDEX_DEV 的組合不可能符合上限，先剔除。
+    feasible = [c for c in all_combos
+                if all(abs(raw_angles[k] - c[k]) <= MAX_INDEX_DEV for k in range(n))]
+    pool = feasible if feasible else all_combos   # 全部不可能時退回原池（結果會標示超過上限）
+    sorted_combos = sorted(pool, key=residual_range)[:TOP_K_COMBOS]
 
     for combo in sorted_combos:
         combo = list(combo)
