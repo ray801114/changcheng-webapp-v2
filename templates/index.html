@@ -143,6 +143,10 @@ table.impl-tbl tr:last-child td{border:none}
           <span class="stat-label">最大成對角度差</span>
           <span class="stat-val" id="statMax">—</span>
         </div>
+        <div class="stat-row">
+          <span class="stat-label">與 INDEX 最大夾角（上限 5°）</span>
+          <span class="stat-val" id="statIdx">—</span>
+        </div>
         <table class="impl-tbl">
           <thead>
             <tr><th>#</th><th>原始角(°)</th><th>調整角(°)</th><th>上/下顎</th></tr>
@@ -643,6 +647,8 @@ btnAnalyze.addEventListener('click', async ()=>{
 function renderResult(d){
   document.getElementById('statN').textContent = d.n_implants + ' 支';
   document.getElementById('statMax').textContent = d.max_pairwise + '°';
+  const si=document.getElementById('statIdx');
+  if(si){ si.textContent = d.max_index_dev + '° ' + (d.index_ok ? '✓' : '⚠ 超過 5°'); si.style.color = d.index_ok ? '#66cc88' : '#ff9966'; }
 
   const badge=document.getElementById('methodBadge');
   if(d.triggered){
